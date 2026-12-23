@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Meu Bolso</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Meu Bolso</h1>
+  <div class="mes"><button id="ant" aria-label="Mês anterior">‹</button><strong id="mes"></strong><button id="prox" aria-label="Próximo mês">›</button></div>
+</header>
+<main>
+  <section id="resumo" class="tela"></section>
+  <section id="lancamentos" class="tela" hidden></section>
+  <section id="dicas" class="tela" hidden></section>
+  <section id="ajustes" class="tela" hidden></section>
+</main>
+<nav>
+  <button data-tela="resumo" class="on">📊<span>Resumo</span></button>
+  <button data-tela="lancamentos">🧾<span>Gastos</span></button>
+  <button id="novo" class="mais" aria-label="Novo lançamento">+</button>
+  <button data-tela="dicas">💡<span>Economizar</span></button>
+  <button data-tela="ajustes">⚙️<span>Ajustes</span></button>
+</nav>
+
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="titulo">Novo lançamento</h2>
+    <label class="scan">📷 Escanear notinha<input id="foto" type="file" accept="image/*" hidden></label>
+    <p id="status" role="status"></p>
+    <label>Tipo<select name="tipo"><option value="gasto">Gasto</option><option value="receita">Receita (entrada)</option></select></label>
+    <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+    <label>Onde / descrição<input name="local" placeholder="Ex.: Supermercado" required></label>
+    <label>Data<input name="data" type="date" required></label>
+    <label class="so-gasto">Categoria<select name="categoria"></select></label>
+    <label class="so-gasto">Esse gasto era...<select name="nivel">
+      <option value="essencial">Essencial (precisava)</option>
+      <option value="importante">Importante (dava para reduzir)</option>
+      <option value="evitavel">Evitável (dava para não gastar)</option></select></label>
+    <details id="det" hidden><summary>Texto lido da notinha</summary><pre id="texto"></pre></details>
+    <menu><button type="button" id="cancelar">Cancelar</button><button class="ok">Salvar</button></menu>
+  </form>
+</dialog>
+
+<script src="vendor/tesseract.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota } from './calculos.js';
+
+const CHAVE = 'meubolso-v1';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const hoje = () => new Date().toLocaleDateString('sv-SE');
+
+let dados = { lancamentos: [], limites: {} };
+try { dados = JSON.parse(localStorage.getItem(CHAVE)) || dados; } catch {}
+let mes = hoje().slice(0, 7), editando = null;
+
+function salvar() {
+  try { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
+  catch { alert('Não foi possível salvar neste navegador.'); }
+  desenhar();
+}
+
+const barra = (nome, valor, max, extra = '', estourou = false) =>
+  `<div class="barra"><div><span>${esc(nome)}</span><span>${reais(valor)}${extra}</span></div><i><b class="${estourou ? 'estourou' : ''}" style="width:${Math.min(100, valor / (max || 1) * 100)}%"></b></i></div>`;
+const card = (t, h) => `<div class="card"><h2>${t}</h2>${h || '<p class="mut">Nada por aqui ainda.</p>'}</div>`;
+
+function desenhar() {
+  const [a, m] = mes.split('-');
+  $('#mes').textContent = new Date(a, m - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const g = gastosDoMes(dados, mes), total = soma(g);
+  const rec = soma(dados.lancamentos.filter(x => x.tipo === 'receita' && x.data.startsWith(mes)));
+  const meses = [5, 4, 3, 2, 1, 0].map(n => mesAnterior(mes, n)).map(k => [k, soma(gastosDoMes(dados, k))]);
+  const max = Math.max(...meses.map(x => x[1]));
+
+  $('#resumo').innerHTML = `<div class="grade">
+    <div class="card"><div class="mut">Entrou</div><div class="num bom">${reais(rec)}</div></div>
+    <div class="card"><div class="mut">Gastei</div><div class="num ruim">${reais(total)}</div></div>
+    <div class="card"><div class="mut">Sobrou</div><div class="num ${rec - total < 0 ? 'ruim' : ''}">${reais(rec - total)}</div></div></div>`
+    + card('Para onde foi o dinheiro', agrupar(g, 'categoria').map(c => {
+      const lim = dados.limites[c.nome];
+      return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim);
+    }).join(''))
+    + card('Lugares onde mais gasto', agrupar(g, 'local').slice(0, 5).map((l, _, t) => barra(`${l.nome} (${l.vezes}x)`, l.total, t[0].total)).join(''))
+    + card('Últimos 6 meses', meses.map(([k, v]) => barra(`${k.slice(5)}/${k.slice(0, 4)}`, v, max)).join(''));
+
+  const doMes = dados.lancamentos.filter(x => x.data.startsWith(mes)).sort((x, y) => y.data.localeCompare(x.data));
+  $('#lancamentos').innerHTML = card('Lançamentos do mês', doMes.map(x => `<div class="item">
+    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
+    <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span>
+    <button data-editar="${esc(x.id)}" aria-label="Editar">✏️</button><button data-apagar="${esc(x.id)}" aria-label="Apagar">🗑️</button></div>`).join(''));
+
+  $('#dicas').innerHTML = card('Onde dá para economizar', dicas(dados, mes).map(d => `<p>💡 ${esc(d)}</p>`).join(''))
+    + card('Regra 50/30/20', `<p class="mut">Guia simples: 50% da renda para necessidades, 30% para desejos e 20% para guardar ou quitar dívidas.</p>${rec ? `<p>Para sua renda deste mês: ${reais(rec * .5)} · ${reais(rec * .3)} · ${reais(rec * .2)}</p>` : '<p>Lance sua renda para ver os valores.</p>'}`);
+
+  $('#ajustes').innerHTML = card('Limite mensal por categoria', CATEGORIAS.map(c =>
+    `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
+    + card('Seus dados', `<p class="mut">Ficam só neste aparelho. Faça backup de vez em quando.</p>
+      <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
+      <label>Restaurar backup<input type="file" id="restaurar" accept=".json"></label>`);
+}
+
+function abrir(x) {
+  editando = x?.id || null;
+  const f = $('#form');
+  f.reset();
+  $('#titulo').textContent = x ? 'Editar lançamento' : 'Novo lançamento';
+  $('#status').textContent = ''; $('#det').hidden = true;
+  f.data.value = hoje();
+  if (x) for (const k of ['tipo', 'local', 'data', 'categoria', 'nivel']) f[k].value = x[k];
+  if (x) f.valor.value = (x.valor / 100).toFixed(2).replace('.', ',');
+  ajustarTipo();
+  $('#dlg').showModal();
+}
+const ajustarTipo = () => document.querySelectorAll('.so-gasto').forEach(e => e.hidden = $('#form').tipo.value === 'receita');
+
+function baixar(nome, conteudo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo]));
+  a.download = nome; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Foto em tamanho menor, cinza e com contraste: o OCR lê melhor e mais rápido.
+async function preparar(arquivo) {
+  const img = await createImageBitmap(arquivo);
+  const k = Math.min(1, 1800 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = img.width * k; c.height = img.height * k;
+  const ctx = c.getContext('2d');
+  ctx.filter = 'grayscale(1) contrast(1.4)';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+let leitura = 0; // ignora o resultado se a janela foi fechada ou outra foto escolhida
+async function escanear(arquivo) {
+  const minha = ++leitura, st = $('#status');
+  st.textContent = 'Lendo a notinha...';
+  let w;
+  try {
+    const base = new URL('vendor/', location.href).href;
+    w = await Tesseract.createWorker('por', 1, {
+      workerPath: base + 'worker.min.js', corePath: base + 'core', langPath: base + 'lang',
+      logger: p => { if (minha === leitura && p.status === 'recognizing text') st.textContent = `Lendo... ${Math.round(p.progress * 100)}%`; }
+    });
+    const { data } = await w.recognize(await preparar(arquivo));
+    if (minha !== leitura) return;
+    const n = lerNota(data.text), f = $('#form');
+    if (n.valor) f.valor.value = (n.valor / 100).toFixed(2).replace('.', ',');
+    if (n.data) f.data.value = n.data;
+    if (n.local) f.local.value = n.local;
+    f.categoria.value = n.categoria;
+    $('#texto').textContent = data.text; $('#det').hidden = false;
+    st.textContent = n.valor ? 'Pronto! Confira os dados antes de salvar.' : 'Não achei o total. Digite o valor ou tente uma foto mais nítida.';
+  } catch (e) {
+    console.error(e);
+    if (minha === leitura) st.textContent = 'Não consegui ler a foto. Preencha manualmente.';
+  } finally { await w?.terminate(); }
+}
+
+$('#form').categoria.innerHTML = CATEGORIAS.map(c => `<option>${c}</option>`).join('');
+$('#form').tipo.onchange = ajustarTipo;
+$('#foto').onchange = e => { const a = e.target.files[0]; e.target.value = ''; if (a) escanear(a); };
+$('#novo').onclick = () => abrir();
+$('#cancelar').onclick = () => $('#dlg').close();
+$('#dlg').onclose = () => leitura++;
+$('#ant').onclick = () => { mes = mesAnterior(mes); desenhar(); };
+$('#prox').onclick = () => { mes = mesAnterior(mes, -1); desenhar(); };
+
+$('#form').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, valor = paraCentavos(f.valor.value);
+  if (!valor) { $('#status').textContent = 'Informe um valor maior que zero.'; return; }
+  const x = { id: editando || Date.now().toString(36) + Math.random().toString(36).slice(2), tipo: f.tipo.value, valor, local: f.local.value.trim(), data: f.data.value, categoria: f.categoria.value, nivel: f.nivel.value };
+  dados.lancamentos = dados.lancamentos.filter(y => y.id !== x.id).concat(x);
+  mes = x.data.slice(0, 7);
+  $('#dlg').close(); salvar();
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.tela) {
+    document.querySelectorAll('.tela').forEach(s => s.hidden = s.id !== b.dataset.tela);
+    document.querySelectorAll('nav [data-tela]').forEach(n => n.classList.toggle('on', n === b));
+  }
+  if (b.dataset.editar) abrir(dados.lancamentos.find(x => x.id === b.dataset.editar));
+  if (b.dataset.apagar && confirm('Apagar este lançamento?')) { dados.lancamentos = dados.lancamentos.filter(x => x.id !== b.dataset.apagar); salvar(); }
+  if (b.id === 'backup') baixar(`meu-bolso-${hoje()}.json`, JSON.stringify(dados));
+  if (b.id === 'csv') {
+    const cel = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
+    baixar(`meu-bolso-${hoje()}.csv`, '\ufeff' + ['Data;Tipo;Local;Categoria;Nível;Valor', ...dados.lancamentos.map(x =>
+      [x.data, x.tipo, x.local, x.tipo === 'gasto' ? x.categoria : '', x.tipo === 'gasto' ? x.nivel : '', (x.valor / 100).toFixed(2).replace('.', ',')].map(cel).join(';'))].join('\n'));
+  }
+});
+
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.limite) { dados.limites[t.dataset.limite] = paraCentavos(t.value); salvar(); }
+  if (t.id === 'restaurar' && t.files[0]) {
+    try {
+      const n = JSON.parse(await t.files[0].text());
+      const ok = Array.isArray(n.lancamentos) && n.lancamentos.every(x => x.id && x.local !== undefined && Number.isFinite(x.valor) && /^\d{4}-\d{2}-\d{2}$/.test(x.data));
+      if (!ok) throw new Error('formato');
+      if (confirm('Substituir os dados atuais pelo backup?')) { dados = { lancamentos: n.lancamentos, limites: n.limites || {} }; salvar(); }
+    } catch { alert('Arquivo de backup inválido.'); }
+  }
+});
+
+navigator.serviceWorker?.register('sw.js');
+desenhar();

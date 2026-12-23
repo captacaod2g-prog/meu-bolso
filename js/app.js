@@ -66,7 +66,8 @@ function desenhar() {
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
     + card('Seus dados', `<p class="mut">Ficam só neste aparelho. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
-      <label>Restaurar backup<input type="file" id="restaurar" accept=".json"></label>`);
+      <label>Restaurar backup<input type="file" id="restaurar" accept=".json"></label>
+      <p><button id="zerar" class="ruim">Apagar todos os lançamentos</button></p>`);
   mostrarConta();
 }
 
@@ -157,6 +158,7 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.editar) abrir(dados.lancamentos.find(x => x.id === b.dataset.editar));
   if (b.dataset.apagar && confirm('Apagar este lançamento?')) { dados.lancamentos = dados.lancamentos.filter(x => x.id !== b.dataset.apagar); salvar(); }
+  if (b.id === 'zerar' && confirm('Apagar TODOS os lançamentos, de todos os meses, em todos os aparelhos? Os limites continuam.')) { dados.lancamentos = []; salvar(); }
   if (b.id === 'entrar') sync?.entrar();
   if (b.id === 'sair') sync?.sair();
   if (b.id === 'backup') baixar(`meu-bolso-${hoje()}.json`, JSON.stringify(dados));

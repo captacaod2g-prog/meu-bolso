@@ -1,4 +1,5 @@
 import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota } from './calculos.js';
+import { iniciarSync, anotar } from './sync.js';
 
 const CHAVE = 'meubolso-v1';
 const $ = s => document.querySelector(s);
@@ -9,10 +10,23 @@ let dados = { lancamentos: [], limites: {} };
 try { dados = JSON.parse(localStorage.getItem(CHAVE)) || dados; } catch {}
 let mes = hoje().slice(0, 7), editando = null;
 
-function salvar() {
+let sync, conta = { texto: 'Conectando...', logado: null };
+
+function gravar(redesenhar) {
   try { localStorage.setItem(CHAVE, JSON.stringify(dados)); }
   catch { alert('Não foi possível salvar neste navegador.'); }
-  desenhar();
+  if (redesenhar) desenhar();
+}
+function salvar() {
+  let antes;
+  try { antes = JSON.parse(localStorage.getItem(CHAVE)); } catch {}
+  anotar(antes, dados);
+  gravar(true);
+  sync?.enviar();
+}
+function mostrarConta() {
+  $('#conta').innerHTML = `<p class="mut">${esc(conta.texto)}</p>` + (conta.logado === null ? '' :
+    conta.logado ? '<button id="sair">Sair</button>' : '<button id="entrar" class="ok">Entrar com Google</button>');
 }
 
 const barra = (nome, valor, max, extra = '', estourou = false) =>
@@ -47,11 +61,13 @@ function desenhar() {
   $('#dicas').innerHTML = card('Onde dá para economizar', dicas(dados, mes).map(d => `<p>💡 ${esc(d)}</p>`).join(''))
     + card('Regra 50/30/20', `<p class="mut">Guia simples: 50% da renda para necessidades, 30% para desejos e 20% para guardar ou quitar dívidas.</p>${rec ? `<p>Para sua renda deste mês: ${reais(rec * .5)} · ${reais(rec * .3)} · ${reais(rec * .2)}</p>` : '<p>Lance sua renda para ver os valores.</p>'}`);
 
-  $('#ajustes').innerHTML = card('Limite mensal por categoria', CATEGORIAS.map(c =>
+  // Não redesenha os ajustes enquanto um limite está sendo digitado.
+  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
     + card('Seus dados', `<p class="mut">Ficam só neste aparelho. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
       <label>Restaurar backup<input type="file" id="restaurar" accept=".json"></label>`);
+  mostrarConta();
 }
 
 function abrir(x) {
@@ -141,6 +157,8 @@ document.addEventListener('click', e => {
   }
   if (b.dataset.editar) abrir(dados.lancamentos.find(x => x.id === b.dataset.editar));
   if (b.dataset.apagar && confirm('Apagar este lançamento?')) { dados.lancamentos = dados.lancamentos.filter(x => x.id !== b.dataset.apagar); salvar(); }
+  if (b.id === 'entrar') sync?.entrar();
+  if (b.id === 'sair') sync?.sair();
   if (b.id === 'backup') baixar(`meu-bolso-${hoje()}.json`, JSON.stringify(dados));
   if (b.id === 'csv') {
     const cel = v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`;
@@ -151,16 +169,21 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', async e => {
   const t = e.target;
-  if (t.dataset.limite) { dados.limites[t.dataset.limite] = paraCentavos(t.value); salvar(); }
+  if (t.dataset.limite) { dados.limites[t.dataset.limite] = paraCentavos(t.value); t.blur(); salvar(); }
   if (t.id === 'restaurar' && t.files[0]) {
     try {
       const n = JSON.parse(await t.files[0].text());
       const ok = Array.isArray(n.lancamentos) && n.lancamentos.every(x => x.id && x.local !== undefined && Number.isFinite(x.valor) && /^\d{4}-\d{2}-\d{2}$/.test(x.data));
       if (!ok) throw new Error('formato');
-      if (confirm('Substituir os dados atuais pelo backup?')) { dados = { lancamentos: n.lancamentos, limites: n.limites || {} }; salvar(); }
+      if (confirm('Substituir os dados atuais pelo backup?')) { dados = { ...dados, lancamentos: n.lancamentos, limites: n.limites || {} }; salvar(); }
     } catch { alert('Arquivo de backup inválido.'); }
   }
 });
 
 navigator.serviceWorker?.register('sw.js');
 desenhar();
+iniciarSync({
+  dados: () => dados,
+  gravar,
+  status: (texto, u) => { conta = { texto, logado: u ? true : /conexão/.test(texto) ? null : false }; mostrarConta(); }
+}).then(s => sync = s);

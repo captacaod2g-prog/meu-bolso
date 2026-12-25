@@ -23,3 +23,6 @@ match /usuarios/{uid}/{doc=**} {
   allow read, write: if request.auth != null && request.auth.uid == uid;
 }
 ```
+
+## Lançamentos futuros
+Aba Futuros: parcelas e contas fixas. "Paguei" cria o gasto do mês.

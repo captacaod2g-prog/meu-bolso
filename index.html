@@ -17,6 +17,7 @@
 <main>
   <section id="resumo" class="tela"></section>
   <section id="lancamentos" class="tela" hidden></section>
+  <section id="futuros" class="tela" hidden></section>
   <section id="dicas" class="tela" hidden></section>
   <section id="ajustes" class="tela" hidden></section>
 </main>
@@ -24,6 +25,7 @@
   <button data-tela="resumo" class="on">📊<span>Resumo</span></button>
   <button data-tela="lancamentos">🧾<span>Gastos</span></button>
   <button id="novo" class="mais" aria-label="Novo lançamento">+</button>
+  <button data-tela="futuros">📅<span>Futuros</span></button>
   <button data-tela="dicas">💡<span>Economizar</span></button>
   <button data-tela="ajustes">⚙️<span>Ajustes</span></button>
 </nav>
@@ -44,6 +46,20 @@
       <option value="evitavel">Evitável (dava para não gastar)</option></select></label>
     <details id="det" hidden><summary>Texto lido da notinha</summary><pre id="texto"></pre></details>
     <menu><button type="button" id="cancelar">Cancelar</button><button class="ok">Salvar</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgConta">
+  <form id="formConta">
+    <h2 id="tituloConta">Nova conta futura</h2>
+    <label>Nome<input name="local" placeholder="Ex.: Parcela do carro" required></label>
+    <label>Valor de cada parcela (R$)<input name="valor" inputmode="decimal" placeholder="0,00" required></label>
+    <label>Próximo vencimento<input name="data" type="date" required></label>
+    <label>Total de parcelas (0 = todo mês, sem fim)<input name="parcelas" type="number" min="0" max="600" value="0" required></label>
+    <label>Número da próxima parcela<input name="inicial" type="number" min="1" max="600" value="1" required></label>
+    <label>Categoria<select name="categoria"></select></label>
+    <p id="statusConta" role="status"></p>
+    <menu><button type="button" id="cancelarConta">Cancelar</button><button class="ok">Salvar</button></menu>
   </form>
 </dialog>
 

@@ -66,3 +66,17 @@ export function lerNota(texto) {
   const categoria = (regras.find(([, re]) => re.test(texto)) || ['Outros'])[0];
   return { valor, data, local, categoria };
 }
+
+// Parcelas e contas fixas que vencem no mês (AAAA-MM). parcelas = 0: repete todo mês.
+// A conta está paga quando existe o lançamento de id c_<conta>_<mês>.
+export function vencimentos(dados, mes) {
+  const meses = s => Number(s.slice(0, 4)) * 12 + Number(s.slice(5, 7));
+  const ultimo = new Date(+mes.slice(0, 4), +mes.slice(5, 7), 0).getDate();
+  return dados.lancamentos.filter(c => c.tipo === 'conta').flatMap(c => {
+    const k = meses(mes) - meses(c.data), numero = (c.inicial || 1) + k;
+    if (k < 0 || (c.parcelas && numero > c.parcelas)) return [];
+    const id = `c_${c.id}_${mes}`;
+    const data = `${mes}-${String(Math.min(+c.data.slice(8), ultimo)).padStart(2, '0')}`;
+    return [{ conta: c, id, data, numero, paga: dados.lancamentos.find(x => x.id === id) }];
+  }).sort((a, b) => a.data.localeCompare(b.data));
+}

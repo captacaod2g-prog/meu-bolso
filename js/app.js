@@ -1,5 +1,6 @@
 import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota, vencimentos, pendentes, ultimoNoLocal, diaSemBanco } from './calculos.js';
 import { lerExtrato, ehFatura } from './extrato.js';
+import { lerPDF } from './pdf.js';
 import { iniciarSync, anotar } from './sync.js';
 
 const CHAVE = 'meubolso-v1';
@@ -89,7 +90,7 @@ function desenhar() {
     + card('Regra 50/30/20', `<p class="mut">Guia simples: 50% da renda para necessidades, 30% para desejos e 20% para guardar ou quitar dívidas.</p>${rec ? `<p>Para sua renda deste mês: ${reais(rec * .5)} · ${reais(rec * .3)} · ${reais(rec * .2)}</p>` : '<p>Lance sua renda para ver os valores.</p>'}`);
 
   // Não redesenha os ajustes enquanto um limite está sendo digitado.
-  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Extrato do banco', '<p class="mut">Aceita arquivos OFX ou CSV.</p><button class="importar">Importar extrato</button>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
+  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Extrato do banco', '<p class="mut">Aceita arquivos OFX, CSV ou PDF do extrato da conta.</p><button class="importar">Importar extrato</button>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
     + card('Seus dados', `<p class="mut">Ficam neste aparelho e, se você entrar com Google, também no Firebase. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
@@ -243,7 +244,7 @@ let textoExtrato = '', itensExtrato = [];
 function mostrarExtrato() {
   itensExtrato = lerExtrato(textoExtrato, dados, $('#cartao').checked);
   const n = itensExtrato.length;
-  $('#statusExtrato').textContent = n ? `${n} ${n === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. Desmarque o que não quiser.` : 'Não reconheci o arquivo. Baixe o extrato em OFX ou CSV no app do banco.';
+  $('#statusExtrato').textContent = n ? `${n} ${n === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. Desmarque o que não quiser.` : 'Não reconheci o arquivo. Se for PDF, use o extrato da conta; ou baixe em OFX ou CSV.';
   $('#listaExtrato').innerHTML = itensExtrato.map(({ item: x, aviso }, i) => `<label class="item linha">
     <input type="checkbox" data-i="${i}" ${aviso ? '' : 'checked'} ${aviso === 'Já importado' ? 'disabled' : ''}>
     <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Entrada' : esc(x.categoria)}</div>${aviso ? `<div class="mut ruim">${esc(aviso)}</div>` : ''}</div>
@@ -253,8 +254,13 @@ $('#arquivoExtrato').onchange = async e => {
   const a = e.target.files[0]; e.target.value = '';
   if (!a) return;
   const bytes = await a.arrayBuffer();
-  try { textoExtrato = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
-  catch { textoExtrato = new TextDecoder('windows-1252').decode(bytes); }
+  if (new TextDecoder().decode(bytes.slice(0, 5)) === '%PDF-') {
+    try { textoExtrato = await lerPDF(new Uint8Array(bytes)); }
+    catch (erro) { console.error(erro); alert('Não consegui abrir o PDF. Confira a senha ou baixe o extrato de novo.'); return; }
+  } else {
+    try { textoExtrato = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { textoExtrato = new TextDecoder('windows-1252').decode(bytes); }
+  }
   textoExtrato = textoExtrato.replace(/^\uFEFF/, '');
   $('#cartao').checked = ehFatura(textoExtrato);
   mostrarExtrato();

@@ -80,3 +80,24 @@ export function vencimentos(dados, mes) {
     return [{ conta: c, id, data, numero, paga: dados.lancamentos.find(x => x.id === id) }];
   }).sort((a, b) => a.data.localeCompare(b.data));
 }
+
+// Contas ainda não pagas do mês; no mês atual, inclui as atrasadas (até 24 meses).
+export function pendentes(dados, mes, atual) {
+  const lista = [];
+  if (mes === atual) for (let n = 24; n > 0; n--) lista.push(...vencimentos(dados, mesAnterior(mes, n)));
+  return [...lista, ...vencimentos(dados, mes)].filter(v => !v.paga);
+}
+
+// Último gasto lançado no mesmo lugar, para repetir categoria e nível.
+export function ultimoNoLocal(dados, local) {
+  const chave = local.trim().toLowerCase();
+  return dados.lancamentos.filter(x => x.tipo === 'gasto' && x.local.trim().toLowerCase() === chave)
+    .sort((a, b) => a.data.localeCompare(b.data)).at(-1);
+}
+
+// Aviso quando o vencimento cai em feriado nacional ou fim de semana.
+export function diaSemBanco(data, feriados) {
+  const f = feriados.find(x => x.date === data);
+  if (f) return `feriado (${f.name})`;
+  return ({ 0: 'domingo', 6: 'sábado' })[new Date(data + 'T12:00').getDay()] || '';
+}

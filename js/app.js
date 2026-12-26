@@ -1,4 +1,4 @@
-import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota, vencimentos } from './calculos.js';
+import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota, vencimentos, pendentes, ultimoNoLocal, diaSemBanco } from './calculos.js';
 import { iniciarSync, anotar } from './sync.js';
 
 const CHAVE = 'meubolso-v1';
@@ -9,6 +9,27 @@ const hoje = () => new Date().toLocaleDateString('sv-SE');
 let dados = { lancamentos: [], limites: {} };
 try { dados = JSON.parse(localStorage.getItem(CHAVE)) || dados; } catch {}
 let mes = hoje().slice(0, 7), editando = null;
+
+let busca = '', categoriaManual = false;
+
+// Feriados nacionais (BrasilAPI), guardados no aparelho para funcionar sem internet.
+const feriados = {}, pedidos = new Set();
+function feriadosDe(ano) {
+  if (!feriados[ano]) try { feriados[ano] = JSON.parse(localStorage.getItem('feriados-' + ano)); } catch {}
+  if (!feriados[ano] && !pedidos.has(ano)) {
+    pedidos.add(ano);
+    fetch(`https://brasilapi.com.br/api/feriados/v1/${ano}`)
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
+      .then(l => {
+        if (!Array.isArray(l)) return;
+        feriados[ano] = l;
+        try { localStorage.setItem('feriados-' + ano, JSON.stringify(l)); } catch {}
+        desenharFuturos();
+      })
+      .catch(e => console.warn('Feriados indisponíveis', e));
+  }
+  return feriados[ano] || [];
+}
 
 let sync, conta = { texto: 'Conectando...', logado: null };
 
@@ -41,10 +62,12 @@ function desenhar() {
   const meses = [5, 4, 3, 2, 1, 0].map(n => mesAnterior(mes, n)).map(k => [k, soma(gastosDoMes(dados, k))]);
   const max = Math.max(...meses.map(x => x[1]));
 
+  const aPagar = soma(pendentes(dados, mes, hoje().slice(0, 7)).map(v => v.conta)), prevista = rec - total - aPagar;
   $('#resumo').innerHTML = `<div class="grade">
     <div class="card"><div class="mut">Entrou</div><div class="num bom">${reais(rec)}</div></div>
     <div class="card"><div class="mut">Gastei</div><div class="num ruim">${reais(total)}</div></div>
     <div class="card"><div class="mut">Sobrou</div><div class="num ${rec - total < 0 ? 'ruim' : ''}">${reais(rec - total)}</div></div></div>`
+    + (aPagar ? `<div class="card"><div class="mut">Sobra prevista, depois de pagar ${reais(aPagar)} em contas</div><div class="num ${prevista < 0 ? 'ruim' : 'bom'}">${reais(prevista)}</div></div>` : '')
     + card('Para onde foi o dinheiro', agrupar(g, 'categoria').map(c => {
       const lim = dados.limites[c.nome];
       return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim);
@@ -52,11 +75,8 @@ function desenhar() {
     + card('Lugares onde mais gasto', agrupar(g, 'local').slice(0, 5).map((l, _, t) => barra(`${l.nome} (${l.vezes}x)`, l.total, t[0].total)).join(''))
     + card('Últimos 6 meses', meses.map(([k, v]) => barra(`${k.slice(5)}/${k.slice(0, 4)}`, v, max)).join(''));
 
-  const doMes = dados.lancamentos.filter(x => x.tipo !== 'conta' && x.data.startsWith(mes)).sort((x, y) => y.data.localeCompare(x.data));
-  $('#lancamentos').innerHTML = card('Lançamentos do mês', doMes.map(x => `<div class="item">
-    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
-    <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span>
-    <button data-editar="${esc(x.id)}" aria-label="Editar">✏️</button><button data-apagar="${esc(x.id)}" aria-label="Apagar">🗑️</button></div>`).join(''));
+  if (!$('#busca')) $('#lancamentos').innerHTML = '<input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar nos gastos"><div id="listaGastos"></div>';
+  desenharLista();
 
   desenharFuturos();
 
@@ -66,10 +86,22 @@ function desenhar() {
   // Não redesenha os ajustes enquanto um limite está sendo digitado.
   if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
-    + card('Seus dados', `<p class="mut">Ficam só neste aparelho. Faça backup de vez em quando.</p>
+    + card('Seus dados', `<p class="mut">Ficam neste aparelho e, se você entrar com Google, também no Firebase. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
       <label>Restaurar backup<input type="file" id="restaurar" accept=".json"></label>`);
   mostrarConta();
+}
+
+function desenharLista() {
+  const limpo = s => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const q = limpo(busca.trim());
+  const doMes = dados.lancamentos.filter(x => x.tipo !== 'conta' && x.data.startsWith(mes))
+    .filter(x => !q || limpo(`${x.local} ${x.tipo === 'receita' ? 'Receita' : x.categoria}`).includes(q))
+    .sort((x, y) => y.data.localeCompare(x.data));
+  $('#listaGastos').innerHTML = card(q ? `Encontrados no mês: ${doMes.length}` : 'Lançamentos do mês', doMes.map(x => `<div class="item">
+    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
+    <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span>
+    <button data-editar="${esc(x.id)}" aria-label="Editar">✏️</button><button data-apagar="${esc(x.id)}" aria-label="Apagar">🗑️</button></div>`).join(''));
 }
 
 const dataBr = d => d.split('-').reverse().join('/');
@@ -81,9 +113,13 @@ function desenharFuturos() {
   if (mes === atual) for (let n = 24; n > 0; n--) atrasadas.push(...vencimentos(dados, mesAnterior(mes, n)).filter(v => !v.paga));
   const lista = [...atrasadas, ...doMes];
   const falta = soma(lista.filter(v => !v.paga).map(v => v.conta));
+  const aviso = v => {
+    const d = !v.paga && diaSemBanco(v.data, feriadosDe(v.data.slice(0, 4)));
+    return d ? `<div class="mut">📌 Cai em ${esc(d)}</div>` : '';
+  };
   const linha = v => `<div class="item"><div><strong>${esc(v.conta.local)}</strong>
     <div class="mut">${dataBr(v.data)}${v.conta.parcelas ? ` · parcela ${Number(v.numero)}/${Number(v.conta.parcelas)}` : ' · todo mês'}</div>
-    <div class="mut ${v.paga ? 'bom' : v.data <= hoje() ? 'ruim' : ''}">${v.paga ? '✅ Pago' : v.data < hoje() ? '⚠️ Atrasado' : v.data === hoje() ? '⚠️ Vence hoje' : 'A pagar'}</div></div>
+    <div class="mut ${v.paga ? 'bom' : v.data <= hoje() ? 'ruim' : ''}">${v.paga ? '✅ Pago' : v.data < hoje() ? '⚠️ Atrasado' : v.data === hoje() ? '⚠️ Vence hoje' : 'A pagar'}</div>${aviso(v)}</div>
     <span>${reais(v.paga ? v.paga.valor : v.conta.valor)}</span>
     ${v.paga ? `<button data-despagar="${esc(v.id)}">Desfazer</button>` : `<button data-pagar="${esc(v.id)}" data-conta="${esc(v.conta.id)}">Paguei</button>`}</div>`;
   const contas = dados.lancamentos.filter(x => x.tipo === 'conta');
@@ -113,6 +149,7 @@ function abrirConta(c) {
 
 function abrir(x) {
   editando = x?.id || null;
+  categoriaManual = false;
   const f = $('#form');
   f.reset();
   $('#titulo').textContent = x ? 'Editar lançamento' : 'Novo lançamento';
@@ -122,6 +159,12 @@ function abrir(x) {
   if (x) f.valor.value = (x.valor / 100).toFixed(2).replace('.', ',');
   ajustarTipo();
   $('#dlg').showModal();
+}
+function repetirCategoria() {
+  const f = $('#form');
+  if (editando || categoriaManual) return;
+  const x = ultimoNoLocal(dados, f.local.value);
+  if (x) { f.categoria.value = x.categoria; f.nivel.value = x.nivel; }
 }
 const ajustarTipo = () => document.querySelectorAll('.so-gasto').forEach(e => e.hidden = $('#form').tipo.value === 'receita');
 
@@ -161,7 +204,8 @@ async function escanear(arquivo) {
     if (n.valor) f.valor.value = (n.valor / 100).toFixed(2).replace('.', ',');
     if (n.data) f.data.value = n.data;
     if (n.local) f.local.value = n.local;
-    f.categoria.value = n.categoria;
+    if (!categoriaManual) f.categoria.value = n.categoria;
+    repetirCategoria();
     $('#texto').textContent = data.text; $('#det').hidden = false;
     st.textContent = n.valor ? 'Pronto! Confira os dados antes de salvar.' : 'Não achei o total. Digite o valor ou tente uma foto mais nítida.';
   } catch (e) {
@@ -172,6 +216,9 @@ async function escanear(arquivo) {
 
 $('#form').categoria.innerHTML = CATEGORIAS.map(c => `<option>${c}</option>`).join('');
 $('#form').tipo.onchange = ajustarTipo;
+$('#form').local.oninput = repetirCategoria;
+$('#form').categoria.onchange = $('#form').nivel.onchange = () => categoriaManual = true;
+document.addEventListener('input', e => { if (e.target.id === 'busca') { busca = e.target.value; desenharLista(); } });
 $('#formConta').categoria.innerHTML = $('#form').categoria.innerHTML;
 $('#cancelarConta').onclick = () => $('#dlgConta').close();
 $('#formConta').onsubmit = e => {
@@ -215,7 +262,11 @@ document.addEventListener('click', e => {
   if (b.dataset.pagar) {
     const c = dados.lancamentos.find(x => x.id === b.dataset.conta);
     if (c && !dados.lancamentos.some(x => x.id === b.dataset.pagar)) {
-      dados.lancamentos = dados.lancamentos.concat({ id: b.dataset.pagar, tipo: 'gasto', valor: c.valor, local: c.local, data: hoje(), categoria: c.categoria, nivel: 'essencial' });
+      const digitado = prompt(`Quanto você pagou em "${c.local}"?`, (c.valor / 100).toFixed(2).replace('.', ','));
+      if (digitado === null) return;
+      const pago = paraCentavos(digitado);
+      if (!pago) { alert('Informe um valor maior que zero.'); return; }
+      dados.lancamentos = dados.lancamentos.concat({ id: b.dataset.pagar, tipo: 'gasto', valor: pago, local: c.local, data: hoje(), categoria: c.categoria, nivel: 'essencial' });
       salvar();
     }
   }

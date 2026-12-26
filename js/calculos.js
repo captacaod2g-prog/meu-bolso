@@ -1,5 +1,5 @@
 // Regras do app (sem tela): totais, dicas e leitura do texto da notinha.
-export const CATEGORIAS = ['Mercado','Alimentação fora','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Educação','Assinaturas','Outros'];
+export const CATEGORIAS = ['Mercado','Alimentação fora','Transporte','Moradia','Contas','Saúde','Lazer','Compras','Educação','Assinaturas','Pix / Transferência','Outros'];
 
 export const soma = l => l.reduce((t, x) => t + x.valor, 0); // valores em centavos
 export const reais = c => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

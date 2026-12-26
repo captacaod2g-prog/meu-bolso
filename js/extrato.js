@@ -62,8 +62,8 @@ function marca(s) {
   return a.toString(36) + b.toString(36);
 }
 
-const REGRAS = [['Mercado', /mercad|atacad|hortifr|acougue/], ['Saúde', /farmac|drog/], ['Transporte', /posto|combust|uber|99 ?app|pedagio|estacion/],
-  ['Alimentação fora', /restaur|lanch|pizz|padaria|burger|ifood/], ['Assinaturas', /netflix|spotify|prime|youtube/], ['Contas', /energia|elektro|agua|internet|vivo|claro|tim /]];
+const REGRAS = [['Mercado', /mercad|supermerc|covabra|atacad|hortifr|acougue/], ['Saúde', /farmac|drog|raia|rd saude/], ['Transporte', /posto|combust|uber|99 ?app|pedagio|estacion/],
+  ['Alimentação fora', /restaur|lanch|pizz|esfih|churrasc|padaria|burger|ifood|ifd\*/], ['Assinaturas', /netflix|spotify|prime|youtube/], ['Contas', /juros|energia|elektro|agua|internet|vivo|claro|tim /]];
 
 export const ehFatura = texto => /^date,(category,)?title,amount/i.test(texto.trim());
 

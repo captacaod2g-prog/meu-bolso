@@ -1,4 +1,5 @@
 import { CATEGORIAS, soma, reais, paraCentavos, mesAnterior, agrupar, gastosDoMes, dicas, lerNota, vencimentos, pendentes, ultimoNoLocal, diaSemBanco } from './calculos.js';
+import { lerExtrato, ehFatura } from './extrato.js';
 import { iniciarSync, anotar } from './sync.js';
 
 const CHAVE = 'meubolso-v1';
@@ -63,28 +64,32 @@ function desenhar() {
   const max = Math.max(...meses.map(x => x[1]));
 
   const aPagar = soma(pendentes(dados, mes, hoje().slice(0, 7)).map(v => v.conta)), prevista = rec - total - aPagar;
-  $('#resumo').innerHTML = `<div class="grade">
-    <div class="card"><div class="mut">Entrou</div><div class="num bom">${reais(rec)}</div></div>
-    <div class="card"><div class="mut">Gastei</div><div class="num ruim">${reais(total)}</div></div>
-    <div class="card"><div class="mut">Sobrou</div><div class="num ${rec - total < 0 ? 'ruim' : ''}">${reais(rec - total)}</div></div></div>`
-    + (aPagar ? `<div class="card"><div class="mut">Sobra prevista, depois de pagar ${reais(aPagar)} em contas</div><div class="num ${prevista < 0 ? 'ruim' : 'bom'}">${reais(prevista)}</div></div>` : '')
+  const base = Math.max(rec, total + aPagar) || 1;
+  const fatia = (v, c) => `<i style="width:${v / base * 100}%;background:${c}"></i>`;
+  const item = (nome, v, c) => `<span style="--c:${c}">${nome}<b>${reais(v)}</b></span>`;
+  $('#resumo').innerHTML = `<div class="painel">
+    <p>${aPagar ? 'Sobra prevista no mês' : 'Sobrou no mês'}</p>
+    <div class="sobra">${reais(prevista)}</div>
+    <div class="fatias">${fatia(total, '#f08d76')}${fatia(aPagar, '#f2b22e')}${fatia(Math.max(0, prevista), '#6ccf9d')}</div>
+    <div class="legenda">${item('Entrou', rec, '#fff')}${item('Gastei', total, '#f08d76')}${aPagar ? item('A pagar', aPagar, '#f2b22e') + item('Na conta hoje', rec - total, '#6ccf9d') : ''}</div>
+  </div><div class="grade">`
     + card('Para onde foi o dinheiro', agrupar(g, 'categoria').map(c => {
       const lim = dados.limites[c.nome];
       return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim);
     }).join(''))
     + card('Lugares onde mais gasto', agrupar(g, 'local').slice(0, 5).map((l, _, t) => barra(`${l.nome} (${l.vezes}x)`, l.total, t[0].total)).join(''))
-    + card('Últimos 6 meses', meses.map(([k, v]) => barra(`${k.slice(5)}/${k.slice(0, 4)}`, v, max)).join(''));
+    + card('Últimos 6 meses', meses.map(([k, v]) => barra(`${k.slice(5)}/${k.slice(0, 4)}`, v, max)).join('')) + '</div>';
 
-  if (!$('#busca')) $('#lancamentos').innerHTML = '<input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar nos gastos"><div id="listaGastos"></div>';
+  if (!$('#busca')) $('#lancamentos').innerHTML = '<div class="acoes"><button class="importar ok">Importar extrato do banco</button></div><input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar nos gastos"><div id="listaGastos"></div>';
   desenharLista();
 
   desenharFuturos();
 
-  $('#dicas').innerHTML = card('Onde dá para economizar', dicas(dados, mes).map(d => `<p>💡 ${esc(d)}</p>`).join(''))
+  $('#dicas').innerHTML = card('Onde dá para economizar', dicas(dados, mes).map(d => `<p>${esc(d)}</p>`).join(''))
     + card('Regra 50/30/20', `<p class="mut">Guia simples: 50% da renda para necessidades, 30% para desejos e 20% para guardar ou quitar dívidas.</p>${rec ? `<p>Para sua renda deste mês: ${reais(rec * .5)} · ${reais(rec * .3)} · ${reais(rec * .2)}</p>` : '<p>Lance sua renda para ver os valores.</p>'}`);
 
   // Não redesenha os ajustes enquanto um limite está sendo digitado.
-  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
+  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Extrato do banco', '<p class="mut">Aceita arquivos OFX ou CSV.</p><button class="importar">Importar extrato</button>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
     + card('Seus dados', `<p class="mut">Ficam neste aparelho e, se você entrar com Google, também no Firebase. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
@@ -101,7 +106,7 @@ function desenharLista() {
   $('#listaGastos').innerHTML = card(q ? `Encontrados no mês: ${doMes.length}` : 'Lançamentos do mês', doMes.map(x => `<div class="item">
     <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
     <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span>
-    <button data-editar="${esc(x.id)}" aria-label="Editar">✏️</button><button data-apagar="${esc(x.id)}" aria-label="Apagar">🗑️</button></div>`).join(''));
+    <button data-editar="${esc(x.id)}" class="icone" aria-label="Editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button data-apagar="${esc(x.id)}" class="icone" aria-label="Apagar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''));
 }
 
 const dataBr = d => d.split('-').reverse().join('/');
@@ -115,11 +120,11 @@ function desenharFuturos() {
   const falta = soma(lista.filter(v => !v.paga).map(v => v.conta));
   const aviso = v => {
     const d = !v.paga && diaSemBanco(v.data, feriadosDe(v.data.slice(0, 4)));
-    return d ? `<div class="mut">📌 Cai em ${esc(d)}</div>` : '';
+    return d ? `<div class="mut">Cai em ${esc(d)}</div>` : '';
   };
   const linha = v => `<div class="item"><div><strong>${esc(v.conta.local)}</strong>
     <div class="mut">${dataBr(v.data)}${v.conta.parcelas ? ` · parcela ${Number(v.numero)}/${Number(v.conta.parcelas)}` : ' · todo mês'}</div>
-    <div class="mut ${v.paga ? 'bom' : v.data <= hoje() ? 'ruim' : ''}">${v.paga ? '✅ Pago' : v.data < hoje() ? '⚠️ Atrasado' : v.data === hoje() ? '⚠️ Vence hoje' : 'A pagar'}</div>${aviso(v)}</div>
+    <div class="mut ${v.paga ? 'bom' : v.data <= hoje() ? 'ruim' : ''}">${v.paga ? 'Pago' : v.data < hoje() ? 'Atrasado' : v.data === hoje() ? 'Vence hoje' : 'A pagar'}</div>${aviso(v)}</div>
     <span>${reais(v.paga ? v.paga.valor : v.conta.valor)}</span>
     ${v.paga ? `<button data-despagar="${esc(v.id)}">Desfazer</button>` : `<button data-pagar="${esc(v.id)}" data-conta="${esc(v.conta.id)}">Paguei</button>`}</div>`;
   const contas = dados.lancamentos.filter(x => x.tipo === 'conta');
@@ -128,7 +133,7 @@ function desenharFuturos() {
     + card('Vencimentos do mês', lista.map(linha).join(''))
     + card('Próximos 6 meses', [1, 2, 3, 4, 5, 6].map(n => mesAnterior(mes, -n)).map(k => `<div class="item"><div>${k.slice(5)}/${k.slice(0, 4)}</div><span>${reais(soma(vencimentos(dados, k).filter(v => !v.paga).map(v => v.conta)))}</span></div>`).join(''))
     + card('Minhas contas', contas.map(c => `<div class="item"><div><strong>${esc(c.local)}</strong><div class="mut">${reais(c.valor)} · dia ${Number(c.data.slice(8))}</div></div>
-      <button data-conta-editar="${esc(c.id)}" aria-label="Editar conta">✏️</button><button data-conta-apagar="${esc(c.id)}" aria-label="Apagar conta">🗑️</button></div>`).join(''));
+      <button data-conta-editar="${esc(c.id)}" class="icone" aria-label="Editar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button data-conta-apagar="${esc(c.id)}" class="icone" aria-label="Apagar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''));
 }
 
 let contaEditando = null;
@@ -232,6 +237,40 @@ $('#formConta').onsubmit = e => {
 };
 $('#foto').onchange = e => { const a = e.target.files[0]; e.target.value = ''; if (a) escanear(a); };
 $('#novo').onclick = () => abrir();
+
+// Extrato: lê o arquivo, mostra para conferir e só então salva.
+let textoExtrato = '', itensExtrato = [];
+function mostrarExtrato() {
+  itensExtrato = lerExtrato(textoExtrato, dados, $('#cartao').checked);
+  const n = itensExtrato.length;
+  $('#statusExtrato').textContent = n ? `${n} ${n === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. Desmarque o que não quiser.` : 'Não reconheci o arquivo. Baixe o extrato em OFX ou CSV no app do banco.';
+  $('#listaExtrato').innerHTML = itensExtrato.map(({ item: x, aviso }, i) => `<label class="item linha">
+    <input type="checkbox" data-i="${i}" ${aviso ? '' : 'checked'} ${aviso === 'Já importado' ? 'disabled' : ''}>
+    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Entrada' : esc(x.categoria)}</div>${aviso ? `<div class="mut ruim">${esc(aviso)}</div>` : ''}</div>
+    <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span></label>`).join('');
+}
+$('#arquivoExtrato').onchange = async e => {
+  const a = e.target.files[0]; e.target.value = '';
+  if (!a) return;
+  const bytes = await a.arrayBuffer();
+  try { textoExtrato = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+  catch { textoExtrato = new TextDecoder('windows-1252').decode(bytes); }
+  textoExtrato = textoExtrato.replace(/^\uFEFF/, '');
+  $('#cartao').checked = ehFatura(textoExtrato);
+  mostrarExtrato();
+  $('#dlgExtrato').showModal();
+};
+$('#cartao').onchange = mostrarExtrato;
+$('#cancelarExtrato').onclick = () => $('#dlgExtrato').close();
+$('#formExtrato').onsubmit = e => {
+  e.preventDefault();
+  const novos = [...document.querySelectorAll('#listaExtrato [data-i]:checked')].map(c => itensExtrato[c.dataset.i].item);
+  $('#dlgExtrato').close();
+  if (!novos.length) return;
+  dados.lancamentos = dados.lancamentos.concat(novos);
+  mes = novos.map(x => x.data).sort().at(-1).slice(0, 7);
+  salvar();
+};
 $('#cancelar').onclick = () => $('#dlg').close();
 $('#dlg').onclose = () => leitura++;
 $('#ant').onclick = () => { mes = mesAnterior(mes); desenhar(); };
@@ -250,6 +289,7 @@ $('#form').onsubmit = e => {
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.classList.contains('importar')) $('#arquivoExtrato').click();
   if (b.dataset.tela) {
     document.querySelectorAll('.tela').forEach(s => s.hidden = s.id !== b.dataset.tela);
     document.querySelectorAll('nav [data-tela]').forEach(n => n.classList.toggle('on', n === b));

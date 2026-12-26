@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#163f4d">
 <title>Meu Bolso</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
@@ -12,7 +12,10 @@
 <body>
 <header>
   <h1>Meu Bolso</h1>
-  <div class="mes"><button id="ant" aria-label="Mês anterior">‹</button><strong id="mes"></strong><button id="prox" aria-label="Próximo mês">›</button></div>
+  <div class="topo">
+    <div class="mes"><button id="ant" class="icone" aria-label="Mês anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><strong id="mes"></strong><button id="prox" class="icone" aria-label="Próximo mês"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+    <button data-tela="ajustes" class="icone" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </div>
 </header>
 <main>
   <section id="resumo" class="tela"></section>
@@ -22,18 +25,17 @@
   <section id="ajustes" class="tela" hidden></section>
 </main>
 <nav>
-  <button data-tela="resumo" class="on">📊<span>Resumo</span></button>
-  <button data-tela="lancamentos">🧾<span>Gastos</span></button>
-  <button id="novo" class="mais" aria-label="Novo lançamento">+</button>
-  <button data-tela="futuros">📅<span>Futuros</span></button>
-  <button data-tela="dicas">💡<span>Economizar</span></button>
-  <button data-tela="ajustes">⚙️<span>Ajustes</span></button>
+  <button data-tela="resumo" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>Resumo</span></button>
+  <button data-tela="lancamentos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Gastos</span></button>
+  <button id="novo" class="mais" aria-label="Novo lançamento"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Novo lançamento</span></button>
+  <button data-tela="futuros"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"/></svg><span>Futuros</span></button>
+  <button data-tela="dicas"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.5c-.5-1-4.5-1.500-4.5.7s4.500 1.300 4.500 3.600-4 2-5 .7M12 7v10"/></svg><span>Economizar</span></button>
 </nav>
 
 <dialog id="dlg">
   <form id="form">
     <h2 id="titulo">Novo lançamento</h2>
-    <label class="scan">📷 Escanear notinha<input id="foto" type="file" accept="image/*" hidden></label>
+    <label class="scan">Escanear notinha<input id="foto" type="file" accept="image/*" hidden></label>
     <p id="status" role="status"></p>
     <label>Tipo<select name="tipo"><option value="gasto">Gasto</option><option value="receita">Receita (entrada)</option></select></label>
     <label>Valor (R$)<input name="valor" inputmode="decimal" placeholder="0,00" required></label>
@@ -62,6 +64,17 @@
     <menu><button type="button" id="cancelarConta">Cancelar</button><button class="ok">Salvar</button></menu>
   </form>
 </dialog>
+
+<dialog id="dlgExtrato">
+  <form id="formExtrato">
+    <h2>Conferir extrato</h2>
+    <p id="statusExtrato" class="mut" role="status"></p>
+    <label class="linha"><input id="cartao" type="checkbox"> É fatura de cartão</label>
+    <div id="listaExtrato"></div>
+    <menu><button type="button" id="cancelarExtrato">Cancelar</button><button class="ok">Importar marcados</button></menu>
+  </form>
+</dialog>
+<input id="arquivoExtrato" type="file" accept=".ofx,.csv,.txt" hidden>
 
 <script src="vendor/tesseract.min.js"></script>
 <script type="module" src="js/app.js"></script>

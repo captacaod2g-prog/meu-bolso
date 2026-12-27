@@ -30,7 +30,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke
 .num{font-size:1.8rem;font-weight:700}.mut{color:var(--mut);font-size:.9rem}.ruim{color:var(--ruim)}.bom{color:var(--bom)}
 .barra{margin:12px 0}.barra div{display:flex;justify-content:space-between;gap:8px}
 .barra i{display:block;height:6px;border-radius:6px;background:var(--linha);overflow:hidden;margin-top:4px}
-.barra b{display:block;height:100%;background:var(--cor)}.barra b.estourou{background:var(--ruim)}
+.barra b{display:block;height:100%;background:var(--c,var(--cor))}.barra b.estourou{background:var(--ruim)}
 .item{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--linha)}
 .item:last-child{border-bottom:0}
 .item>div{flex:1;min-width:0;overflow-wrap:anywhere}.item strong{font-weight:600}.item>span{font-weight:600;white-space:nowrap}
@@ -64,3 +64,26 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:160px;overflow:auto}
   .grade{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
   .painel{padding:30px 34px}
 }
+
+/* conta no topo */
+.conta-atalho{border-radius:30px;padding:6px 14px;font-size:.85rem;margin-right:4px}
+.conta-atalho.ligado::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bom);margin-right:7px}
+/* lista por dia */
+.dia{display:flex;justify-content:space-between;gap:8px;font-size:.85rem;font-weight:700;color:var(--mut);margin:18px 0 0;padding-bottom:4px;border-bottom:2px solid var(--linha)}
+.dia::first-letter{text-transform:uppercase}.dia span:first-child::first-letter{text-transform:uppercase}.dia span:first-child{display:inline-block}
+.marca{width:10px;height:34px;border-radius:5px;background:var(--c);flex:none}
+/* escolhas do formulário */
+.escolha{border:0;padding:0;margin:0 0 12px;display:flex;gap:6px;min-width:0}
+.escolha legend{padding:0;margin-bottom:4px}
+.escolha label{flex:1;margin:0;position:relative;min-width:0}
+.escolha input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.escolha span{display:flex;flex-direction:column;justify-content:center;align-items:center;height:100%;min-height:46px;padding:6px;border:1px solid var(--linha);border-radius:10px;text-align:center;font-weight:600;font-size:.92rem}
+.escolha small{font-weight:400;font-size:.7rem;line-height:1.2;color:var(--mut)}
+.escolha input:checked+span{border:2px solid var(--cor);background:var(--bg)}
+.escolha input:focus-visible+span{outline:3px solid var(--sol);outline-offset:2px}
+.grande input{font-family:Bricolage,Figtree,sans-serif;font-size:1.8rem;font-weight:700}
+@media(max-width:899px){
+  dialog{width:100%;max-width:100%;margin:auto 0 0;border-radius:20px 20px 0 0}
+  header h1{width:auto}.mes strong{min-width:128px}
+}
+@media(min-width:1280px){header,main{max-width:1200px}.grade{grid-template-columns:repeat(3,minmax(0,1fr))}}

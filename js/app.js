@@ -48,12 +48,15 @@ function salvar() {
   sync?.enviar();
 }
 function mostrarConta() {
+  const atalho = $('#atalhoConta');
+  atalho.textContent = conta.logado ? 'Sincronizado' : 'Entrar';
+  atalho.classList.toggle('ligado', !!conta.logado);
   $('#conta').innerHTML = `<p class="mut">${esc(conta.texto)}</p>` + (conta.logado === null ? '' :
     conta.logado ? '<button id="sair">Sair</button>' : '<button id="entrar" class="ok">Entrar com Google</button>');
 }
 
-const barra = (nome, valor, max, extra = '', estourou = false) =>
-  `<div class="barra"><div><span>${esc(nome)}</span><span>${reais(valor)}${extra}</span></div><i><b class="${estourou ? 'estourou' : ''}" style="width:${Math.min(100, valor / (max || 1) * 100)}%"></b></i></div>`;
+const barra = (nome, valor, max, extra = '', estourou = false, cor = '') =>
+  `<div class="barra"${cor ? ` style="--c:${cor}"` : ''}><div><span>${esc(nome)}</span><span>${reais(valor)}${extra}</span></div><i><b class="${estourou ? 'estourou' : ''}" style="width:${Math.min(100, valor / (max || 1) * 100)}%"></b></i></div>`;
 const card = (t, h) => `<div class="card"><h2>${t}</h2>${h || '<p class="mut">Nada por aqui ainda.</p>'}</div>`;
 
 function desenhar() {
@@ -76,7 +79,7 @@ function desenhar() {
   </div><div class="grade">`
     + card('Para onde foi o dinheiro', agrupar(g, 'categoria').map(c => {
       const lim = dados.limites[c.nome];
-      return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim);
+      return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim, corDe(c.nome));
     }).join(''))
     + card('Lugares onde mais gasto', agrupar(g, 'local').slice(0, 5).map((l, _, t) => barra(`${l.nome} (${l.vezes}x)`, l.total, t[0].total)).join(''))
     + card('Últimos 6 meses', meses.map(([k, v]) => barra(`${k.slice(5)}/${k.slice(0, 4)}`, v, max)).join('')) + '</div>';
@@ -104,11 +107,22 @@ function desenharLista() {
   const doMes = dados.lancamentos.filter(x => x.tipo !== 'conta' && x.data.startsWith(mes))
     .filter(x => !q || limpo(`${x.local} ${x.tipo === 'receita' ? 'Receita' : x.categoria}`).includes(q))
     .sort((x, y) => y.data.localeCompare(x.data));
-  $('#listaGastos').innerHTML = card(q ? `Encontrados no mês: ${doMes.length}` : 'Lançamentos do mês', doMes.map(x => `<div class="item">
-    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
+  const dias = [...new Set(doMes.map(x => x.data))];
+  const nomeDia = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const linha = x => `<div class="item">
+    <i class="marca" style="--c:${x.tipo === 'receita' ? 'var(--bom)' : corDe(x.categoria)}" aria-hidden="true"></i>
+    <div><strong>${esc(x.local)}</strong><div class="mut">${x.tipo === 'receita' ? 'Receita' : esc(x.categoria)}</div></div>
     <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span>
-    <button data-editar="${esc(x.id)}" class="icone" aria-label="Editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button data-apagar="${esc(x.id)}" class="icone" aria-label="Apagar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''));
+    <button data-editar="${esc(x.id)}" class="icone" aria-label="Editar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button data-apagar="${esc(x.id)}" class="icone" aria-label="Apagar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`;
+  $('#listaGastos').innerHTML = card(q ? `Encontrados no mês: ${doMes.length}` : 'Lançamentos do mês', dias.map(d => {
+    const itens = doMes.filter(x => x.data === d), gasto = soma(itens.filter(x => x.tipo !== 'receita'));
+    return `<h3 class="dia"><span>${esc(nomeDia(d))}</span><span>${gasto ? reais(gasto) : ''}</span></h3>${itens.map(linha).join('')}`;
+  }).join(''));
 }
+
+// A mesma categoria tem sempre a mesma cor, na lista e no resumo.
+const CORES = ['#2a8c82', '#d9822b', '#5b6fd6', '#c2557a', '#6a9a2d', '#8b62c9', '#c9a227', '#3b8fc4', '#b4593f', '#6b7f88'];
+const corDe = c => CORES[Math.max(0, CATEGORIAS.indexOf(c)) % CORES.length];
 
 const dataBr = d => d.split('-').reverse().join('/');
 function desenharFuturos() {
@@ -221,9 +235,11 @@ async function escanear(arquivo) {
 }
 
 $('#form').categoria.innerHTML = CATEGORIAS.map(c => `<option>${c}</option>`).join('');
-$('#form').tipo.onchange = ajustarTipo;
+$('#form').addEventListener('change', e => {
+  if (e.target.name === 'tipo') ajustarTipo();
+  if (e.target.name === 'categoria' || e.target.name === 'nivel') categoriaManual = true;
+});
 $('#form').local.oninput = repetirCategoria;
-$('#form').categoria.onchange = $('#form').nivel.onchange = () => categoriaManual = true;
 document.addEventListener('input', e => { if (e.target.id === 'busca') { busca = e.target.value; desenharLista(); } });
 $('#formConta').categoria.innerHTML = $('#form').categoria.innerHTML;
 $('#cancelarConta').onclick = () => $('#dlgConta').close();

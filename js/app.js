@@ -151,6 +151,28 @@ function desenharFuturos() {
       <button data-conta-editar="${esc(c.id)}" class="icone" aria-label="Editar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button data-conta-apagar="${esc(c.id)}" class="icone" aria-label="Apagar conta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg></button></div>`).join(''));
 }
 
+let pagando = null;
+function abrirPagar(conta, id) {
+  pagando = { conta, id };
+  const f = $('#formPagar');
+  f.reset();
+  $('#tituloPagar').textContent = `Pagar ${conta.local}`;
+  $('#statusPagar').textContent = '';
+  f.valor.value = (conta.valor / 100).toFixed(2).replace('.', ',');
+  f.data.value = hoje();
+  $('#dlgPagar').showModal();
+}
+$('#cancelarPagar').onclick = () => $('#dlgPagar').close();
+$('#formPagar').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, pago = paraCentavos(f.valor.value), { conta, id } = pagando;
+  if (!pago) { $('#statusPagar').textContent = 'Informe um valor maior que zero.'; return; }
+  $('#dlgPagar').close();
+  if (dados.lancamentos.some(x => x.id === id)) return;
+  dados.lancamentos = dados.lancamentos.concat({ id, tipo: 'gasto', valor: pago, local: conta.local, data: f.data.value, categoria: conta.categoria, nivel: 'essencial' });
+  salvar();
+};
+
 let contaEditando = null;
 function abrirConta(c) {
   contaEditando = c?.id || null;
@@ -323,14 +345,7 @@ document.addEventListener('click', e => {
   if (b.dataset.contaApagar && confirm('Apagar esta conta? Os pagamentos já feitos continuam nos gastos.')) { dados.lancamentos = dados.lancamentos.filter(x => x.id !== b.dataset.contaApagar); salvar(); }
   if (b.dataset.pagar) {
     const c = dados.lancamentos.find(x => x.id === b.dataset.conta);
-    if (c && !dados.lancamentos.some(x => x.id === b.dataset.pagar)) {
-      const digitado = prompt(`Quanto você pagou em "${c.local}"?`, (c.valor / 100).toFixed(2).replace('.', ','));
-      if (digitado === null) return;
-      const pago = paraCentavos(digitado);
-      if (!pago) { alert('Informe um valor maior que zero.'); return; }
-      dados.lancamentos = dados.lancamentos.concat({ id: b.dataset.pagar, tipo: 'gasto', valor: pago, local: c.local, data: hoje(), categoria: c.categoria, nivel: 'essencial' });
-      salvar();
-    }
+    if (c && !dados.lancamentos.some(x => x.id === b.dataset.pagar)) abrirPagar(c, b.dataset.pagar);
   }
   if (b.dataset.despagar && confirm('Desfazer o pagamento? O gasto será removido.')) { dados.lancamentos = dados.lancamentos.filter(x => x.id !== b.dataset.despagar); salvar(); }
   if (b.id === 'entrar') sync?.entrar();

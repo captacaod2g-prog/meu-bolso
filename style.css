@@ -87,3 +87,10 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:160px;overflow:auto}
   header h1{width:auto}.mes strong{min-width:128px}
 }
 @media(min-width:1280px){header,main{max-width:1200px}.grade{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* topo em uma linha no celular */
+@media(max-width:599px){
+  header{flex-wrap:nowrap;padding-left:12px;padding-right:12px}
+  header h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .topo{width:100%;justify-content:space-between}
+}

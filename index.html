@@ -68,6 +68,16 @@
   </form>
 </dialog>
 
+<dialog id="dlgPagar">
+  <form id="formPagar">
+    <h2 id="tituloPagar">Marcar como pago</h2>
+    <label class="grande">Valor pago (R$)<input name="valor" inputmode="decimal" required></label>
+    <label>Data do pagamento<input name="data" type="date" required></label>
+    <p id="statusPagar" class="ruim" role="status"></p>
+    <menu><button type="button" id="cancelarPagar">Cancelar</button><button class="ok">Confirmar pagamento</button></menu>
+  </form>
+</dialog>
+
 <dialog id="dlgExtrato">
   <form id="formExtrato">
     <h2>Conferir extrato</h2>

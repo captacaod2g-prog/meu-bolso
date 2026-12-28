@@ -17,3 +17,5 @@ fieldset.horarios,fieldset.dias{border:0;padding:0;margin:0 0 12px;min-width:0}
 #dias input{width:20px;height:20px;display:block;margin:0 auto;accent-color:var(--cor)}
 menu #excluir{margin-right:auto}
 .aviso{border-left:4px solid var(--sol)}
+.lembretes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.lembrete{border:1px solid var(--cor);border-radius:8px;padding:6px 10px;color:var(--cor);text-decoration:none;font-size:.85rem;font-weight:600}

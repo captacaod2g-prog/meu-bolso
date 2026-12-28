@@ -1,4 +1,4 @@
-import { dosesDoDia, intervalo, dataLocal, chaveAgenda, primeiroDia } from './calculos.js';
+import { dosesDoDia, intervalo, dataLocal, chaveAgenda, primeiroDia, linkAgenda } from './calculos.js';
 import { iniciarSync } from './sync.js';
 
 const CHAVE = 'meusremedios-v1';
@@ -14,7 +14,9 @@ function gravar(redesenhar) {
 }
 function mudou(id) { dados.fila[id] = 1; gravar(true); sync?.enviar(); }
 
-const pendenteAgenda = () => dados.apagar.length > 0 || dados.remedios.some(r => r.agendaChave !== chaveAgenda(r) && (primeiroDia(r, dataLocal()) || Object.keys(r.agenda || {}).length));
+const pendenteAgenda = () => dados.apagar.length > 0 || dados.remedios.some(r => r.agendaChave && r.agendaChave !== chaveAgenda(r));
+const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const lembretes = r => r.agendaChave ? '' : r.horas.map(h => { const u = linkAgenda(r, h, dataLocal(), fuso); return u ? `<a class="lembrete" href="${esc(u)}" target="_blank" rel="noopener">Criar lembrete ${h}</a>` : ''; }).join('');
 
 function desenhar() {
   const iso = dataLocal(), agora = new Date().toTimeString().slice(0, 5);
@@ -36,7 +38,7 @@ function desenhar() {
   const nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const br = d => d.split('-').reverse().join('/');
   $('#lista').innerHTML = `<div class="card"><h2>Remédios cadastrados</h2>${[...dados.remedios].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => `<div class="item">
-    <div><strong>${esc(r.nome)}</strong> <span class="mut">${esc(r.dose)}</span><br><span class="mut">${r.horas.join(', ')} · ${r.dias.length === 7 ? 'todos os dias' : r.dias.map(d => nomes[d]).join(', ')}${r.fim ? ' · até ' + br(r.fim) : ''}${r.estoque != null ? ' · estoque ' + r.estoque : ''}</span></div>
+    <div><strong>${esc(r.nome)}</strong> <span class="mut">${esc(r.dose)}</span><br><span class="mut">${r.horas.join(', ')} · ${r.dias.length === 7 ? 'todos os dias' : r.dias.map(d => nomes[d]).join(', ')}${r.fim ? ' · até ' + br(r.fim) : ''}${r.estoque != null ? ' · estoque ' + r.estoque : ''}</span><div class="lembretes">${lembretes(r)}</div></div>
     <button type="button" data-editar="${esc(r.id)}">Editar</button></div>`).join('') || '<p class="mut">Nenhum ainda.</p>'}</div>`;
 }
 
@@ -86,6 +88,7 @@ form.onsubmit = e => {
   $('#dlg').close();
   mudou(r.id);
   if (sync?.conectado()) agenda();
+  else document.querySelector('nav [data-tela=lista]').click();
 };
 $('#excluir').onclick = () => {
   const r = dados.remedios.find(x => x.id === editando);

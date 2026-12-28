@@ -42,3 +42,14 @@ export function evento(r, hora, hoje, fuso) {
 
 // Muda só quando algo que aparece na agenda muda.
 export const chaveAgenda = r => JSON.stringify([r.nome, r.dose, r.obs, r.horas, r.dias, r.inicio, r.fim]);
+
+// Link que abre a Google Agenda com o evento preenchido (não precisa liberar API).
+export function linkAgenda(r, hora, hoje, fuso) {
+  const e = evento(r, hora, hoje, fuso);
+  if (!e) return '';
+  const c = d => d.dateTime.replace(/[-:]/g, '');
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({
+    action: 'TEMPLATE', text: e.summary, details: e.description,
+    dates: `${c(e.start)}/${c(e.end)}`, ctz: fuso, recur: e.recurrence[0]
+  });
+}

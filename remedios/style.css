@@ -19,3 +19,4 @@ menu #excluir{margin-right:auto}
 .aviso{border-left:4px solid var(--sol)}
 .lembretes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lembrete{border:1px solid var(--cor);border-radius:8px;padding:6px 10px;color:var(--cor);text-decoration:none;font-size:.85rem;font-weight:600}
+.lembrete.criado{border-color:var(--linha);color:var(--mut);font-weight:500}

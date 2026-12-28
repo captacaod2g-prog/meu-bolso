@@ -16,7 +16,12 @@ function mudou(id) { dados.fila[id] = 1; gravar(true); sync?.enviar(); }
 
 const pendenteAgenda = () => dados.apagar.length > 0 || dados.remedios.some(r => r.agendaChave && r.agendaChave !== chaveAgenda(r));
 const fuso = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const lembretes = r => r.agendaChave ? '' : r.horas.map(h => { const u = linkAgenda(r, h, dataLocal(), fuso); return u ? `<a class="lembrete" href="${esc(u)}" target="_blank" rel="noopener">Criar lembrete ${h}</a>` : ''; }).join('');
+// Sem o campo "criados" = remédio cadastrado antes desta marcação, com lembretes já feitos.
+const criados = r => r.criados || r.horas;
+const lembretes = r => r.agendaChave ? '' : r.horas.map(h => {
+  const u = linkAgenda(r, h, dataLocal(), fuso), feito = criados(r).includes(h);
+  return u ? `<a class="lembrete${feito ? ' criado' : ''}" href="${esc(u)}" target="_blank" rel="noopener" data-remedio="${esc(r.id)}" data-hora="${h}">${feito ? `✓ Lembrete criado ${h}` : `Criar lembrete ${h}`}</a>` : '';
+}).join('');
 
 function desenhar() {
   const iso = dataLocal(), agora = new Date().toTimeString().slice(0, 5);
@@ -83,6 +88,9 @@ form.onsubmit = e => {
   const velho = dados.remedios.find(r => r.id === editando);
   const r = { ...velho, id: editando || crypto.randomUUID(), nome, dose: form.dose.value.trim(), obs: form.obs.value.trim(), horas, dias,
     inicio: form.inicio.value, fim, estoque: form.estoque.value === '' ? null : +form.estoque.value, porVez: +form.porVez.value || 1 };
+  // Se mudou o que vai escrito no lembrete, ele precisa ser criado de novo.
+  const igual = velho && ['nome', 'dose', 'obs', 'dias', 'inicio', 'fim'].every(c => String(velho[c] ?? '') === String(r[c] ?? ''));
+  r.criados = igual ? criados(velho).filter(h => horas.includes(h)) : [];
   dados.remedios = [...dados.remedios.filter(x => x.id !== r.id), r];
   aviso = '';
   $('#dlg').close();
@@ -108,6 +116,18 @@ $('#intervalo').onchange = e => {
 };
 
 document.addEventListener('click', e => {
+  const link = e.target.closest('a.lembrete');
+  if (link) {
+    const { remedio, hora } = link.dataset;
+    // espera o link abrir antes de redesenhar
+    setTimeout(() => {
+      const r = dados.remedios.find(x => x.id === remedio);
+      if (!r || criados(r).includes(hora)) return;
+      r.criados = [...criados(r), hora];
+      mudou(r.id);
+    }, 300);
+    return;
+  }
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tela) {

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#163f4d">
+<title>Meus Remédios</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Meus Remédios</h1><div class="topo"><button type="button" id="atalhoConta" data-tela="ajustes" class="conta-atalho">Entrar</button><button type="button" data-tela="ajustes" class="icone" aria-label="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></div></header>
+<main>
+  <section id="hoje" class="tela"></section>
+  <section id="lista" class="tela" hidden></section>
+  <section id="ajustes" class="tela" hidden>
+    <div class="card"><h2>Conta Google</h2><div id="conta"></div></div>
+    <div class="card"><h2>Lembretes no celular</h2>
+      <p class="mut">O app cria um evento repetido na sua Google Agenda para cada horário, com aviso na hora. No celular, deixe as notificações da Agenda ligadas.</p>
+      <button type="button" class="ok" data-agenda>Enviar para a Google Agenda</button>
+      <p id="statusAgenda" class="mut" role="status"></p></div>
+    <div class="card"><h2>Cópia de segurança</h2><button type="button" id="exportar">Baixar meus dados</button></div>
+  </section>
+</main>
+<nav>
+  <button data-tela="hoje" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>Hoje</span></button>
+  <button id="novo" class="mais" aria-label="Novo remédio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Novo remédio</span></button>
+  <button data-tela="lista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Remédios</span></button>
+</nav>
+<dialog id="dlg">
+  <form id="form">
+    <h2 id="titulo">Novo remédio</h2>
+    <label>Nome do remédio<input name="nome" required maxlength="80"></label>
+    <label>Dose<input name="dose" placeholder="Ex.: 1 comprimido" maxlength="60"></label>
+    <fieldset class="horarios"><legend>Horários</legend><div id="horas"></div>
+      <button type="button" id="maisHora">+ Horário</button></fieldset>
+    <label>Preencher de tempos em tempos, a partir do 1º horário<select id="intervalo">
+      <option value="">Não usar</option><option value="4">A cada 4 horas</option><option value="6">A cada 6 horas</option><option value="8">A cada 8 horas</option><option value="12">A cada 12 horas</option></select></label>
+    <fieldset class="dias"><legend>Dias da semana</legend><div id="dias"></div></fieldset>
+    <label>Começa em<input name="inicio" type="date" required></label>
+    <label>Termina em (vazio = uso contínuo)<input name="fim" type="date"></label>
+    <label>Comprimidos em estoque (opcional)<input name="estoque" type="number" min="0" step="0.5" inputmode="decimal"></label>
+    <label>Quantos por vez<input name="porVez" type="number" min="0.5" step="0.5" value="1" inputmode="decimal"></label>
+    <label>Observação<input name="obs" placeholder="Ex.: depois do café" maxlength="160"></label>
+    <p id="erro" class="ruim" role="alert"></p>
+    <menu><button type="button" id="excluir" class="ruim">Excluir</button><button type="button" id="cancelar">Cancelar</button><button class="ok">Salvar</button></menu>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

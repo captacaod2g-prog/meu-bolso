@@ -26,3 +26,6 @@ match /usuarios/{uid}/{doc=**} {
 
 ## Lançamentos futuros
 Aba Futuros: parcelas e contas fixas. "Paguei" cria o gasto do mês.
+
+## Meus Remédios
+App de lembretes em `remedios/` (veja `remedios/LEIA-ME.md`).

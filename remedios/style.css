@@ -1,0 +1,19 @@
+/* complementa ../style.css */
+@font-face{font-family:Figtree;src:url(../vendor/fontes/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+nav{grid-template-columns:1fr 76px 1fr}
+header .topo{width:auto!important}
+header h1{position:static!important;width:auto!important;height:auto!important;clip-path:none!important}
+header{justify-content:space-between!important}
+.hora{font-family:Bricolage,Figtree,sans-serif;font-size:1.25rem;font-weight:700;min-width:58px;flex:none}
+.item>.hora{flex:none}
+.item.feito>div{opacity:.55;text-decoration:line-through}
+.item.atrasado .hora{color:var(--ruim)}
+fieldset.horarios,fieldset.dias{border:0;padding:0;margin:0 0 12px;min-width:0}
+#horas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+#horas span{display:flex;gap:2px;align-items:center}
+#horas input{width:auto;margin:0}
+#dias{display:flex;gap:4px}
+#dias label{flex:1;margin:0;text-align:center;font-size:.8rem}
+#dias input{width:20px;height:20px;display:block;margin:0 auto;accent-color:var(--cor)}
+menu #excluir{margin-right:auto}
+.aviso{border-left:4px solid var(--sol)}

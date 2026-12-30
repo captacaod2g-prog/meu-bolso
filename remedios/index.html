@@ -37,14 +37,16 @@
     <label>Dose<input name="dose" placeholder="Ex.: 1 comprimido" maxlength="60"></label>
     <fieldset class="horarios"><legend>Horários</legend><div id="horas"></div>
       <button type="button" id="maisHora">+ Horário</button></fieldset>
+    <fieldset class="dias"><legend>Dias da semana</legend><div id="dias"></div></fieldset>
+    <details id="mais"><summary>Mais opções (datas, estoque, repetição)</summary>
     <label>Preencher de tempos em tempos, a partir do 1º horário<select id="intervalo">
       <option value="">Não usar</option><option value="4">A cada 4 horas</option><option value="6">A cada 6 horas</option><option value="8">A cada 8 horas</option><option value="12">A cada 12 horas</option></select></label>
-    <fieldset class="dias"><legend>Dias da semana</legend><div id="dias"></div></fieldset>
     <label>Começa em<input name="inicio" type="date" required></label>
     <label>Termina em (vazio = uso contínuo)<input name="fim" type="date"></label>
     <label>Comprimidos em estoque (opcional)<input name="estoque" type="number" min="0" step="0.5" inputmode="decimal"></label>
     <label>Quantos por vez<input name="porVez" type="number" min="0.5" step="0.5" value="1" inputmode="decimal"></label>
     <label>Observação<input name="obs" placeholder="Ex.: depois do café" maxlength="160"></label>
+    </details>
     <p id="erro" class="ruim" role="alert"></p>
     <menu><button type="button" id="excluir" class="ruim">Excluir</button><button type="button" id="cancelar">Cancelar</button><button class="ok">Salvar</button></menu>
   </form>

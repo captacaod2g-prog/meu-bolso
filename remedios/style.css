@@ -12,11 +12,27 @@ fieldset.horarios,fieldset.dias{border:0;padding:0;margin:0 0 12px;min-width:0}
 #horas{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 #horas span{display:flex;gap:2px;align-items:center}
 #horas input{width:auto;margin:0}
-#dias{display:flex;gap:4px}
-#dias label{flex:1;margin:0;text-align:center;font-size:.8rem}
-#dias input{width:20px;height:20px;display:block;margin:0 auto;accent-color:var(--cor)}
+#dias{display:flex;justify-content:space-between;gap:4px;margin-top:6px}
+#dias label{position:relative;margin:0;width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--linha);border-radius:50%;font-weight:600;font-size:.85rem}
+#dias input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+#dias label:has(:checked){background:var(--cor);border-color:var(--cor);color:var(--card)}
+#dias label:has(:focus-visible){outline:3px solid var(--sol);outline-offset:2px}
+#mais{margin-bottom:12px}#mais summary{cursor:pointer;font-weight:600;color:var(--cor);padding:8px 0;margin-bottom:6px}
 menu #excluir{margin-right:auto}
 .aviso{border-left:4px solid var(--sol)}
 .lembretes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .lembrete{border:1px solid var(--cor);border-radius:8px;padding:6px 10px;color:var(--cor);text-decoration:none;font-size:.85rem;font-weight:600}
 .lembrete.criado{border-color:var(--linha);color:var(--mut);font-weight:500}
+.painel{position:relative;min-height:128px}
+.painel:has(.anel)>p,.painel:has(.anel)>.sobra{margin-right:100px}
+.anel{position:absolute;right:18px;top:50%;translate:0 -50%;width:92px;height:92px;display:grid;place-content:center;text-align:center;line-height:1.1}
+.anel svg{position:absolute;inset:0;width:100%;height:100%;stroke-width:5;rotate:-90deg}
+.anel circle{fill:none;stroke:#ffffff2b;stroke-width:5}
+.anel .arco{stroke:#6ccf9d;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:var(--para);animation:arco .6s ease-out}
+.anel b{font-size:1.35rem}.anel small{opacity:.8}
+a.lembrete.proximo{display:block;text-align:center;padding:13px;font-size:1rem;background:var(--cor);color:var(--card)}
+.aviso p.mut{margin-bottom:0}
+.item.agora{animation:marcou .7s ease-out}
+@keyframes arco{from{stroke-dashoffset:var(--de)}}
+@keyframes marcou{0%{background:color-mix(in srgb,#6ccf9d 45%,transparent);transform:scale(1.02)}}
+@media(prefers-reduced-motion:reduce){.anel .arco,.item.agora{animation:none}}

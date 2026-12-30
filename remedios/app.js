@@ -23,6 +23,23 @@ const lembretes = r => r.agendaChave ? '' : r.horas.map(h => {
   return u ? `<a class="lembrete${feito ? ' criado' : ''}" href="${esc(u)}" target="_blank" rel="noopener" data-remedio="${esc(r.id)}" data-hora="${h}">${feito ? `✓ Lembrete criado ${h}` : `Criar lembrete ${h}`}</a>` : '';
 }).join('');
 
+let animar = null; // dose recém-marcada: { chave, de }
+let fracaoAtual = 0;
+function anel(feitas, total) {
+  const para = total ? feitas / total : 0, de = animar ? animar.de : para;
+  fracaoAtual = para;
+  return total ? `<div class="anel" role="img" aria-label="${feitas} de ${total} doses tomadas"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle class="arco" cx="22" cy="22" r="18" pathLength="100" style="--de:${100 - de * 100};--para:${100 - para * 100}"${para ? '' : ' opacity="0"'}/></svg><b>${feitas}/${total}</b><small>${total === 1 ? 'dose' : 'doses'}</small></div>` : '';
+}
+// Um toque por vez: mostra sempre o próximo lembrete que falta criar.
+function proximoLembrete() {
+  const iso = dataLocal();
+  const faltam = dados.remedios.filter(r => !r.agendaChave && (!r.fim || r.fim >= iso))
+    .flatMap(r => r.horas.filter(h => !criados(r).includes(h)).map(h => ({ r, h, u: linkAgenda(r, h, iso, fuso) }))).filter(x => x.u);
+  if (!faltam.length) return '';
+  const { r, h, u } = faltam[0];
+  return `<div class="card aviso"><h2>${faltam.length === 1 ? 'Falta 1 lembrete no celular' : `Faltam ${faltam.length} lembretes no celular`}</h2><a class="lembrete proximo" href="${esc(u)}" target="_blank" rel="noopener" data-remedio="${esc(r.id)}" data-hora="${h}">Criar: ${esc(r.nome)} às ${h}</a><p class="mut">Salve na Agenda e volte aqui para o próximo.</p></div>`;
+}
+
 function desenhar() {
   const iso = dataLocal(), agora = new Date().toTimeString().slice(0, 5);
   const doses = dosesDoDia(dados.remedios, iso), falta = doses.filter(d => !d.feito);
@@ -30,19 +47,22 @@ function desenhar() {
   const atrasadas = falta.filter(d => d.hora < agora).length;
   const acabando = dados.remedios.filter(r => r.estoque != null && r.estoque <= r.porVez * r.horas.length * 5 && primeiroDia(r, iso));
   $('#hoje').innerHTML = `<div class="painel">
+      ${anel(doses.length - falta.length, doses.length)}
       <p>${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <div class="sobra">${prox ? prox.hora : doses.length && !falta.length ? 'Tudo certo' : atrasadas ? atrasadas + ' sem marcar' : 'Livre'}</div>
       <p>${prox ? `Próximo: ${esc(prox.r.nome)}` : !doses.length ? 'Nenhuma dose para hoje.' : !falta.length ? 'Todas as doses de hoje marcadas.' : ''}${prox && atrasadas ? ` · ${atrasadas} sem marcar` : ''}</p>
     </div>
     ${pendenteAgenda() ? '<div class="card aviso"><p>Há mudanças que ainda não estão nos lembretes do celular.</p><button type="button" class="ok" data-agenda>Atualizar lembretes</button></div>' : ''}
     ${aviso ? `<p role="status">${esc(aviso)}</p>` : ''}
-    ${acabando.length ? `<div class="card aviso"><h2>Estoque acabando</h2>${acabando.map(r => `<p>${esc(r.nome)}: restam ${r.estoque}</p>`).join('')}</div>` : ''}
-    <div class="card"><h2>Doses de hoje</h2>${doses.map(d => `<div class="item${d.feito ? ' feito' : d.hora < agora ? ' atrasado' : ''}">
+    <div class="card"><h2>Doses de hoje</h2>${doses.map(d => `<div class="item${d.feito ? ' feito' : d.hora < agora ? ' atrasado' : ''}${animar?.chave === d.r.id + d.hora && d.feito ? ' agora' : ''}">
       <span class="hora">${d.hora}</span><div><strong>${esc(d.r.nome)}</strong><br><span class="mut">${esc([d.r.dose, d.r.obs].filter(Boolean).join(' · '))}</span></div>
-      <button type="button" data-tomei="${esc(d.r.id)}" data-hora="${d.hora}" class="${d.feito ? '' : 'ok'}">${d.feito ? 'Desfazer' : 'Tomei'}</button></div>`).join('') || '<p class="mut">Toque no + para cadastrar um remédio.</p>'}</div>`;
+      <button type="button" data-tomei="${esc(d.r.id)}" data-hora="${d.hora}" class="${d.feito ? '' : 'ok'}">${d.feito ? 'Desfazer' : 'Tomei'}</button></div>`).join('') || '<p class="mut">Toque no + para cadastrar um remédio.</p>'}</div>
+    ${proximoLembrete()}
+    ${acabando.length ? `<div class="card aviso"><h2>Estoque acabando</h2>${acabando.map(r => `<p>${esc(r.nome)}: restam ${r.estoque}</p>`).join('')}</div>` : ''}`;
   const nomes = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
   const br = d => d.split('-').reverse().join('/');
-  $('#lista').innerHTML = `<div class="card"><h2>Remédios cadastrados</h2>${[...dados.remedios].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => `<div class="item">
+  animar = null;
+  $('#lista').innerHTML = `${proximoLembrete()}<div class="card"><h2>Remédios cadastrados</h2>${[...dados.remedios].sort((a, b) => a.nome.localeCompare(b.nome)).map(r => `<div class="item">
     <div><strong>${esc(r.nome)}</strong> <span class="mut">${esc(r.dose)}</span><br><span class="mut">${r.horas.join(', ')} · ${r.dias.length === 7 ? 'todos os dias' : r.dias.map(d => nomes[d]).join(', ')}${r.fim ? ' · até ' + br(r.fim) : ''}${r.estoque != null ? ' · estoque ' + r.estoque : ''}</span><div class="lembretes">${lembretes(r)}</div></div>
     <button type="button" data-editar="${esc(r.id)}">Editar</button></div>`).join('') || '<p class="mut">Nenhum ainda.</p>'}</div>`;
 }
@@ -75,9 +95,11 @@ function abrir(r) {
   $('#horas').innerHTML = (r?.horas || ['08:00']).map(campoHora).join('');
   $('#dias').innerHTML = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((l, i) => `<label>${l}<input type="checkbox" value="${i}" ${!r || r.dias.includes(i) ? 'checked' : ''}></label>`).join('');
   $('#excluir').hidden = !r;
+  $('#mais').open = !!(r && (r.fim || r.estoque != null || r.obs));
   $('#dlg').showModal();
 }
 
+form.addEventListener('invalid', () => { $('#mais').open = true; }, true);
 form.onsubmit = e => {
   e.preventDefault();
   const horas = [...new Set([...$('#horas').querySelectorAll('input')].map(i => i.value).filter(Boolean))].sort();
@@ -145,6 +167,8 @@ document.addEventListener('click', e => {
     // guarda só os últimos 60 dias marcados
     Object.keys(r.tomadas).sort().slice(0, -60).forEach(k => delete r.tomadas[k]);
     if (r.estoque != null) r.estoque = Math.max(0, r.estoque + (desfaz ? r.porVez : -r.porVez));
+    animar = { chave: r.id + hora, de: fracaoAtual };
+    if (!desfaz) navigator.vibrate?.(20);
     mudou(r.id);
   }
   if (b.id === 'entrar') sync?.entrar();

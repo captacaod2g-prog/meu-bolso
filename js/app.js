@@ -4,6 +4,7 @@ import { lerPDF } from './pdf.js';
 import { iniciarSync, anotar } from './sync.js';
 
 const CHAVE = 'meubolso-v1';
+const INICIO = '2027-01'; // o gráfico de meses começa quando o uso começou
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const hoje = () => new Date().toLocaleDateString('sv-SE');
@@ -72,7 +73,7 @@ function desenhar() {
   $('#mes').textContent = new Date(a, m - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
   const g = gastosDoMes(dados, mes), total = soma(g);
   const rec = soma(dados.lancamentos.filter(x => x.tipo === 'receita' && x.data.startsWith(mes)));
-  const meses = [5, 4, 3, 2, 1, 0].map(n => mesAnterior(mes, n)).map(k => [k, soma(gastosDoMes(dados, k))]);
+  const meses = [5, 4, 3, 2, 1, 0].map(n => mesAnterior(mes, n)).filter(k => k >= INICIO).map(k => [k, soma(gastosDoMes(dados, k))]);
   const max = Math.max(...meses.map(x => x[1]));
 
   const aPagar = soma(pendentes(dados, mes, hoje().slice(0, 7)).map(v => v.conta)), prevista = rec - total - aPagar;
@@ -91,7 +92,7 @@ function desenhar() {
       return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim, corDe(c.nome));
     }).join(''))
     + card('Lugares onde mais gasto', agrupar(g, 'local').slice(0, 5).map((l, _, t) => barra(`${l.nome} (${l.vezes}x)`, l.total, t[0].total)).join(''))
-    + card('Últimos 6 meses', `<ol class="colunas">${meses.map(([k, v]) => `<li${k === mes ? ' class="atual"' : ''} title="${k.slice(5)}/${k.slice(0, 4)}: ${reais(v)}"><span>${v ? Math.round(v / 100).toLocaleString('pt-BR') : '–'}</span><i><b style="height:${v ? Math.max(4, v / max * 100) : 0}%"></b></i><small>${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][k.slice(5) - 1]}</small></li>`).join('')}</ol><p class="mut">Gastos em reais</p>`) + '</div>';
+    + (meses.length ? card('Mês a mês', `<ol class="colunas">${meses.map(([k, v]) => `<li${k === mes ? ' class="atual"' : ''} title="${k.slice(5)}/${k.slice(0, 4)}: ${reais(v)}"><span>${v ? Math.round(v / 100).toLocaleString('pt-BR') : '–'}</span><i><b style="height:${v ? Math.max(4, v / max * 100) : 0}%"></b></i><small>${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][k.slice(5) - 1]}</small></li>`).join('')}</ol><p class="mut">Gastos em reais</p>`) : '') + '</div>';
 
   if (!$('#busca')) $('#lancamentos').innerHTML = '<div class="acoes"><button class="importar ok">Importar extrato do banco</button></div><input id="busca" type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar nos gastos"><div id="listaGastos"></div>';
   desenharLista();

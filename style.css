@@ -99,3 +99,4 @@ pre{white-space:pre-wrap;font-size:.75rem;max-height:160px;overflow:auto}
 .colunas i{display:flex;align-items:flex-end;height:110px;margin:4px 0;border-bottom:2px solid var(--linha)}
 .colunas b{display:block;width:100%;border-radius:5px 5px 0 0;background:var(--cor);opacity:.45}
 .colunas .atual{color:var(--tx);font-weight:700}.colunas .atual b{opacity:1}
+#listaExtrato select.cat{width:auto;max-width:100%;margin-top:6px;padding:6px 8px;font-size:.85rem}

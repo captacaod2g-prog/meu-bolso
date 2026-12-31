@@ -59,6 +59,14 @@ const barra = (nome, valor, max, extra = '', estourou = false, cor = '') =>
   `<div class="barra"${cor ? ` style="--c:${cor}"` : ''}><div><span>${esc(nome)}</span><span>${reais(valor)}${extra}</span></div><i><b class="${estourou ? 'estourou' : ''}" style="width:${Math.min(100, valor / (max || 1) * 100)}%"></b></i></div>`;
 const card = (t, h) => `<div class="card"><h2>${t}</h2>${h || '<p class="mut">Nada por aqui ainda.</p>'}</div>`;
 
+function cardMeta(sobra, rec) {
+  const meta = dados.limites._meta;
+  if (!meta) return card('Meta de economia', '<p class="mut">Quanto você quer que sobre por mês?</p><button data-tela="ajustes">Definir meta</button>');
+  const falta = meta - sobra;
+  const texto = !rec ? 'Lance sua renda do mês para acompanhar.' : falta <= 0 ? 'Meta batida neste mês.' : `Faltam ${reais(falta)} para a meta.`;
+  return card('Meta de economia', barra(`Meta de ${reais(meta)}`, Math.max(0, sobra), meta, '', false, 'var(--bom)') + `<p class="${rec && falta <= 0 ? 'bom' : 'mut'}">${texto}</p>`);
+}
+
 function desenhar() {
   const [a, m] = mes.split('-');
   $('#mes').textContent = new Date(a, m - 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
@@ -77,6 +85,7 @@ function desenhar() {
     <div class="fatias">${fatia(total, '#f08d76')}${fatia(aPagar, '#f2b22e')}${fatia(Math.max(0, prevista), '#6ccf9d')}</div>
     <div class="legenda">${item('Entrou', rec, '#fff')}${item('Gastei', total, '#f08d76')}${aPagar ? item('A pagar', aPagar, '#f2b22e') + item('Na conta hoje', rec - total, '#6ccf9d') : ''}</div>
   </div><div class="grade">`
+    + cardMeta(prevista, rec)
     + card('Para onde foi o dinheiro', agrupar(g, 'categoria').map(c => {
       const lim = dados.limites[c.nome];
       return barra(c.nome, c.total, lim || total, lim ? ` de ${reais(lim)}` : ` · ${Math.round(c.total / total * 100)}%`, lim && c.total > lim, corDe(c.nome));
@@ -93,7 +102,7 @@ function desenhar() {
     + card('Regra 50/30/20', `<p class="mut">Guia simples: 50% da renda para necessidades, 30% para desejos e 20% para guardar ou quitar dívidas.</p>${rec ? `<p>Para sua renda deste mês: ${reais(rec * .5)} · ${reais(rec * .3)} · ${reais(rec * .2)}</p>` : '<p>Lance sua renda para ver os valores.</p>'}`);
 
   // Não redesenha os ajustes enquanto um limite está sendo digitado.
-  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Extrato do banco', '<p class="mut">Aceita arquivos OFX, CSV ou PDF do extrato da conta.</p><button class="importar">Importar extrato</button>') + card('Limite mensal por categoria', CATEGORIAS.map(c =>
+  if (!document.activeElement?.dataset.limite) $('#ajustes').innerHTML = card('Sincronização', '<div id="conta"></div>') + card('Extrato do banco', '<p class="mut">Aceita arquivos OFX, CSV ou PDF do extrato da conta.</p><button class="importar">Importar extrato</button>') + card('Meta de economia por mês', `<label>Quanto quero que sobre (R$)<input inputmode="decimal" data-limite="_meta" placeholder="sem meta" value="${dados.limites._meta ? (dados.limites._meta / 100).toFixed(2).replace('.', ',') : ''}"></label>`) + card('Limite mensal por categoria', CATEGORIAS.map(c =>
     `<label>${c}<input inputmode="decimal" data-limite="${c}" placeholder="sem limite" value="${dados.limites[c] ? (dados.limites[c] / 100).toFixed(2).replace('.', ',') : ''}"></label>`).join(''))
     + card('Seus dados', `<p class="mut">Ficam neste aparelho e, se você entrar com Google, também no Firebase. Faça backup de vez em quando.</p>
       <p><button id="backup">Baixar backup</button> <button id="csv">Exportar planilha (CSV)</button></p>
@@ -285,7 +294,7 @@ function mostrarExtrato() {
   $('#statusExtrato').textContent = n ? `${n} ${n === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}. Desmarque o que não quiser.` : 'Não reconheci o arquivo. Se for PDF, use o extrato da conta; ou baixe em OFX ou CSV.';
   $('#listaExtrato').innerHTML = itensExtrato.map(({ item: x, aviso }, i) => `<label class="item linha">
     <input type="checkbox" data-i="${i}" ${aviso ? '' : 'checked'} ${aviso === 'Já importado' ? 'disabled' : ''}>
-    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')} · ${x.tipo === 'receita' ? 'Entrada' : esc(x.categoria)}</div>${aviso ? `<div class="mut ruim">${esc(aviso)}</div>` : ''}</div>
+    <div><strong>${esc(x.local)}</strong><div class="mut">${x.data.split('-').reverse().join('/')}${x.tipo === 'receita' ? ' · Entrada' : ''}</div>${x.tipo === 'gasto' && aviso !== 'Já importado' ? `<select class="cat" data-cat="${i}" aria-label="Categoria de ${esc(x.local)}">${CATEGORIAS.map(c => `<option${c === x.categoria ? ' selected' : ''}>${c}</option>`).join('')}</select>` : ''}${aviso ? `<div class="mut ruim">${esc(aviso)}</div>` : ''}</div>
     <span class="${x.tipo === 'receita' ? 'bom' : ''}">${reais(x.valor)}</span></label>`).join('');
 }
 $('#arquivoExtrato').onchange = async e => {
@@ -360,6 +369,14 @@ document.addEventListener('click', e => {
 
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.cat) {
+    // vale também para as outras compras no mesmo lugar
+    const { local } = itensExtrato[t.dataset.cat].item;
+    document.querySelectorAll('#listaExtrato [data-cat]').forEach(s => {
+      const x = itensExtrato[s.dataset.cat].item;
+      if (x.local === local) x.categoria = s.value = t.value;
+    });
+  }
   if (t.dataset.limite) { dados.limites[t.dataset.limite] = paraCentavos(t.value); t.blur(); salvar(); }
   if (t.id === 'restaurar' && t.files[0]) {
     try {

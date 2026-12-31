@@ -40,7 +40,16 @@ export async function iniciarSync(app) { // app: { dados(), gravar(), status() }
     return { enviar, entrar() {}, sair() {} };
   }
 
-  const falhou = e => { console.error(e); app.status('Erro ao sincronizar. Confira as regras do Firestore e a internet.', usuario); };
+  const falhou = e => {
+    console.error(e);
+    const motivos = {
+      'permission-denied': 'o servidor negou o acesso. Saia e entre de novo',
+      unauthenticated: 'o login expirou. Saia e entre de novo',
+      unavailable: 'sem conexão. Envia quando a internet voltar',
+      'resource-exhausted': 'o limite diário do Firebase acabou. Tente amanhã'
+    };
+    app.status(`Não sincronizou: ${motivos[e?.code] || `erro ${e?.code || 'desconhecido'}. Confira a internet`}.`, usuario);
+  };
   const itens = () => fs.collection(db, 'usuarios', usuario.uid, 'lancamentos');
   const limites = () => fs.doc(db, 'usuarios', usuario.uid, 'config', 'limites');
 
